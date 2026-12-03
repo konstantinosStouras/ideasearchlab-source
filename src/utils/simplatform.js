@@ -14,7 +14,7 @@
 // (never shown to anyone) keeps the deployed backend untouched. The
 // student's REAL name rides as displayName and the real e-mail is recorded
 // in the registration data.
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth'
+import { createUserWithEmailAndPassword, updateProfile, signOut, setPersistence, browserSessionPersistence } from 'firebase/auth'
 import { COUNTRIES } from '../data/formDefaults'
 import { isPreview } from './preview'
 
@@ -27,10 +27,12 @@ const MAX_AGE_MS = 6 * 60 * 60 * 1000   // a handoff older than 6 h is stale
 // browser's localStorage must not silently answer the sandbox's forms.
 export function platformHandoff() {
   if (isPreview()) return null
+  if (typeof window.simpReadHandoff === 'function') return window.simpReadHandoff('ideasearchlab')
   try {
     const h = JSON.parse(localStorage.getItem(HANDOFF_KEY) || 'null')
     if (!h || h.sim !== 'ideasearchlab' || !h.profile) return null
-    if (Date.now() - (h.ts || 0) > MAX_AGE_MS) return null
+    if (h.v === 2 || new URLSearchParams(location.search).has('simpLaunch')) return null
+    if (!Number.isFinite(h.ts) || h.ts > Date.now() + 60000 || Date.now() - h.ts > MAX_AGE_MS) return null
     return h
   } catch {
     return null
@@ -56,6 +58,32 @@ export async function provisionStudentAccount(auth) {
   // Refresh the ID token so callables (joinSession) see the name claim.
   await cred.user.getIdToken(true)
   return cred.user
+}
+
+let preparingStudent = null
+// A shared computer can already be signed in as the previous participant.
+// Bind a simulation login to the registration identity before rendering any
+// participant route, and keep it in this tab so another tab cannot replace it.
+export function prepareStudentAccount(auth) {
+  if (preparingStudent) return preparingStudent
+  preparingStudent = (async () => {
+    const h = platformHandoff()
+    if (new URLSearchParams(location.search).has('simpLaunch') && !h) throw new Error('Platform launch expired; return to the Simulation Platform and launch again.')
+    if (auth.app?.name?.startsWith('simp-student:')) return auth.currentUser || provisionStudentAccount(auth)
+    if (!h) return auth.currentUser || provisionStudentAccount(auth)
+    const identity = JSON.stringify([h.profile.email, h.profile.studentId]
+      .map(value => String(value || '').trim().toLowerCase()))
+    const bindingKey = 'simp:ideasearchlab:auth-identity:v1'
+    await setPersistence(auth, browserSessionPersistence)
+    let binding = null
+    try { binding = JSON.parse(sessionStorage.getItem(bindingKey) || 'null') } catch {}
+    if (auth.currentUser && binding?.uid === auth.currentUser.uid && binding.identity === identity) return auth.currentUser
+    if (auth.currentUser) await signOut(auth)
+    const user = await provisionStudentAccount(auth)
+    sessionStorage.setItem(bindingKey, JSON.stringify({ uid: user.uid, identity }))
+    return user
+  })().finally(() => { preparingStudent = null })
+  return preparingStudent
 }
 
 // Map the session's registration fields onto the platform profile: by the

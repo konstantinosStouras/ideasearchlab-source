@@ -35,5 +35,5 @@ export const serverTimestamp = P ? pv.serverTimestamp : realFs.serverTimestamp
 export const arrayUnion = P ? pv.arrayUnion : realFs.arrayUnion
 export const arrayRemove = P ? pv.arrayRemove : realFs.arrayRemove
 
-export const getFunctions = P ? pv.getFunctions : realFn.getFunctions
+export const getFunctions = P ? pv.getFunctions : (() => realFunctions)
 export const httpsCallable = P ? pv.httpsCallable : realFn.httpsCallable

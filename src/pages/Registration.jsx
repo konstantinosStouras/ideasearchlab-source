@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { doc, updateDoc, getFunctions, httpsCallable, db } from '../utils/db'
 import { platformHandoff, registrationAnswers } from '../utils/simplatform'
+import { platformProfile } from '../utils/platformProfile'
 import { useAuth } from '../context/AuthContext'
 import { useSession } from '../context/SessionContext'
 import { getContent } from '../data/defaultContent'
@@ -141,13 +142,7 @@ export default function Registration() {
     // REAL identity from the platform registration alongside the demographics.
     const h = platformHandoff()
     if (h) {
-      payload.platform = {
-        name: h.profile.name || '',
-        email: h.profile.email || '',
-        studentId: h.profile.studentId || '',
-        source: 'simulation-platform',
-        silentRegistration: !!silent,
-      }
+      payload.platform = { ...platformProfile(h), silentRegistration: !!silent }
       // On a silent submit any consent statements were carried from the
       // platform launch, not ticked here — record HOW consent was given.
       if (silent && consentStatements.length > 0) {

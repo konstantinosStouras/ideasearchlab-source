@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { auth } from '../firebase'
-import { provisionStudentAccount } from '../utils/simplatform'
+import { prepareStudentAccount } from '../utils/simplatform'
+import { isPreview } from '../utils/preview'
 
 const ADMIN_EMAIL = 'admin@admin.com'
 
@@ -24,17 +25,19 @@ export function RequireAuth({ children }) {
 export function RequireStudent({ children }) {
   const { user } = useAuth()
   const [failed, setFailed] = useState(false)
+  const [readyUid, setReadyUid] = useState(null)
   const started = useRef(false)
   useEffect(() => {
-    if (user === null && !started.current) {
+    if (user !== undefined && !started.current && !isPreview()) {
       started.current = true
-      provisionStudentAccount(auth).catch(err => {
+      prepareStudentAccount(auth).then(student => setReadyUid(student.uid)).catch(err => {
         console.error('Silent sign-in failed:', err)
-        setFailed(true)
+        setFailed(String(err?.message || '').includes('Platform launch expired') ? 'launch' : 'account')
       })
     }
   }, [user])
-  if (user === undefined || (user === null && !failed)) return <Centered>Preparing your session...</Centered>
+  if (isPreview()) return children
+  if (!failed && (user === undefined || !user || readyUid !== user.uid)) return <Centered>Preparing your session...</Centered>
   if (user === null) return <Navigate to="/login" replace />
   return children
 }

@@ -12,7 +12,14 @@ const firebaseConfig = {
   appId: "1:368057681732:web:35d8aba8d387abc364f911",
 }
 
-const app = initializeApp(firebaseConfig)
+// A platform launch must never reuse another student's or the instructor's
+// login from this browser. The named app keeps this participant/session's
+// Auth state separate while using the simulation's existing backend.
+const handoff = typeof window.simpReadHandoff === 'function' ? window.simpReadHandoff('ideasearchlab') : null
+const identity = handoff?.profile ? [handoff.profile.email, handoff.profile.studentId, handoff.session]
+  .map(value => String(value || '').trim().toLowerCase()) : null
+const app = identity ? initializeApp(firebaseConfig, 'simp-student:' + encodeURIComponent(JSON.stringify(identity)))
+  : initializeApp(firebaseConfig)
 
 export const auth = getAuth(app)
 export const db = getFirestore(app)

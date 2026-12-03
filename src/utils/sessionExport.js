@@ -22,6 +22,7 @@ import { MODEL_PRICES, USD_TO_EUR, PRICES_AS_OF, replyCostUSD } from '../data/ai
 import * as XLSX from 'xlsx-js-style'
 import { POOL_KPI_SHEET, RATING_CHECK_SHEET, TABLE1_SHEET } from './kpiResultSheets.js'
 import { carriedBy } from './carryForward'
+import { platformProfileColumns } from './platformProfile'
 
 // Canonical tab order, used when merging several sessions into one workbook.
 export const SHEET_ORDER = [
@@ -280,9 +281,7 @@ export function buildSessionSheets(session, { participants = [], ideas = [], gro
       'Consent Timestamp': p.consentTimestamp || '',
       // The login is a synthetic throwaway address, so these are the only real
       // identifiers a platform-launched participant has.
-      'Platform Name': p.platform?.name || '',
-      'Platform Email': p.platform?.email || '',
-      'Platform Student ID': p.platform?.studentId || '',
+      ...platformProfileColumns(p.platform),
       'Removed': p.removed ? 'Yes' : 'No',
       'Joined At': formatTimestamp(p.joinedAt),
     }
