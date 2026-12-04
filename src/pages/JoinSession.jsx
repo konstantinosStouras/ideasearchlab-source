@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { collection, query, where, getDocs, doc, getDoc, db } from '../utils/db'
 import { useAuth } from '../context/AuthContext'
-import { platformHandoff } from '../utils/simplatform'
+import { auth } from '../firebase'
+import { platformHandoff, prepareStudentAccount } from '../utils/simplatform'
 import { joinCodeFromSearch, normalizeJoinCode } from '../utils/joinLink'
 import HeaderControls from '../components/HeaderControls'
 import styles from './JoinSession.module.css'
@@ -39,16 +40,16 @@ export default function JoinSession() {
       // shared join link — one rule, so a code can never fail to match because
       // one of the four sites sanitised it differently.
       const trimmedCode = normalizeJoinCode(raw)
+      const participantUser = platformHandoff() ? await prepareStudentAccount(auth,trimmedCode) : user
 
       // Validate the session code via a client-side Firestore query
       const sessionsQuery = query(
         collection(db, 'sessions'),
-        where('code', '==', trimmedCode),
-        where('status', '!=', 'done')
+        where('code', '==', trimmedCode)
       )
       const snap = await getDocs(sessionsQuery)
 
-      if (snap.empty) {
+      if (snap.size !== 1) {
         if (silent) {
           setAuto(false)
           setError('Your class session could not be joined — ask your instructor, or enter a session code below.')
@@ -62,7 +63,7 @@ export default function JoinSession() {
       const sessionId = snap.docs[0].id
 
       // Check if this participant already registered (rejoining)
-      const participantRef = doc(db, 'sessions', sessionId, 'participants', user.uid)
+      const participantRef = doc(db, 'sessions', sessionId, 'participants', participantUser.uid)
       const participantSnap = await getDoc(participantRef)
 
       if (participantSnap.exists()) {
@@ -77,6 +78,7 @@ export default function JoinSession() {
         const registered = p.consentGiven || (p.demographics && Object.keys(p.demographics).length > 0)
         navigate(registered ? `/session/${sessionId}` : `/session/${sessionId}/register`)
       } else {
+        if (['done','closed','archived'].includes(snap.docs[0].data().status)) throw new Error('This session is closed to new participants.')
         // New participant, show welcome page first
         navigate(`/session/${sessionId}/welcome`)
       }
@@ -86,7 +88,7 @@ export default function JoinSession() {
         setAuto(false)
         setError('Your class session could not be joined — ask your instructor, or enter a session code below.')
       } else {
-        setError('Something went wrong. Please try again.')
+        setError(err.message || 'Something went wrong. Please try again.')
       }
     } finally {
       setLoading(false)

@@ -143,6 +143,8 @@ export default function Registration() {
     const h = platformHandoff()
     if (h) {
       payload.platform = { ...platformProfile(h), silentRegistration: !!silent }
+      payload.name = h.profile.name || 'Student'
+      payload.email = h.profile.email || ''
       // On a silent submit any consent statements were carried from the
       // platform launch, not ticked here — record HOW consent was given.
       if (silent && consentStatements.length > 0) {

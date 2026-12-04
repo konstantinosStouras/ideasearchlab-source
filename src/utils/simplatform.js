@@ -14,7 +14,7 @@
 // (never shown to anyone) keeps the deployed backend untouched. The
 // student's REAL name rides as displayName and the real e-mail is recorded
 // in the registration data.
-import { createUserWithEmailAndPassword, updateProfile, signOut, setPersistence, browserSessionPersistence } from 'firebase/auth'
+import { createUserWithEmailAndPassword, updateProfile, signOut, setPersistence, browserSessionPersistence, signInWithCustomToken } from 'firebase/auth'
 import { COUNTRIES } from '../data/formDefaults'
 import { isPreview } from './preview'
 
@@ -64,11 +64,18 @@ let preparingStudent = null
 // A shared computer can already be signed in as the previous participant.
 // Bind a simulation login to the registration identity before rendering any
 // participant route, and keep it in this tab so another tab cannot replace it.
-export function prepareStudentAccount(auth) {
+export function prepareStudentAccount(auth, requestedCode) {
   if (preparingStudent) return preparingStudent
   preparingStudent = (async () => {
     const h = platformHandoff()
     if (new URLSearchParams(location.search).has('simpLaunch') && !h) throw new Error('Platform launch expired; return to the Simulation Platform and launch again.')
+    if(h&&(h.session||requestedCode)){
+      if(!window.SimpResume)throw Error('The platform resume service did not load. Reload this page.');
+      const restored=await window.SimpResume.token({simulation:'ideasearchlab',project:'ideasearchlab',session:h.session||requestedCode});
+      const student=(await signInWithCustomToken(auth,restored.customToken)).user;
+      window.dispatchEvent(new CustomEvent('simp-participant-ready',{detail:{uid:student.uid}}));
+      return student;
+    }
     if (auth.app?.name?.startsWith('simp-student:')) return auth.currentUser || provisionStudentAccount(auth)
     if (!h) return auth.currentUser || provisionStudentAccount(auth)
     const identity = JSON.stringify([h.profile.email, h.profile.studentId]

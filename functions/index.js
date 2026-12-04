@@ -26,3 +26,5 @@ exports.onParticipantUpdated = session.onParticipantUpdated
 exports.listRegisteredUsers = users.listRegisteredUsers
 exports.deleteAllRegisteredUsers = users.deleteAllRegisteredUsers
 exports.deleteRegisteredUser = users.deleteRegisteredUser
+
+exports.resumePlatformParticipant = require('firebase-functions/v2/https').onCall({region:'europe-west1',invoker:'public'},require('./platform-resume.cjs').handler({admin,db:admin.firestore(),HttpsError:require('firebase-functions/v2/https').HttpsError}));

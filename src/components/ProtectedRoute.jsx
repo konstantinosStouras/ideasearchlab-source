@@ -36,6 +36,8 @@ export function RequireStudent({ children }) {
       })
     }
   }, [user])
+  useEffect(() => { const ready = e => { if(e.detail?.uid === auth.currentUser?.uid) setReadyUid(e.detail.uid) }; window.addEventListener('simp-participant-ready',ready); return () => window.removeEventListener('simp-participant-ready',ready) }, [])
+  if (failed) return <Centered><div><p>Your saved session could not be opened. Return to the Simulation Platform and launch again.</p><button onClick={() => location.reload()}>Try again</button></div></Centered>
   if (isPreview()) return children
   if (!failed && (user === undefined || !user || readyUid !== user.uid)) return <Centered>Preparing your session...</Centered>
   if (user === null) return <Navigate to="/login" replace />
