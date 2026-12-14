@@ -757,6 +757,7 @@ export default function Admin() {
             {dark ? '\u2600' : '\u263E'}
           </button>
           <button className="btn-ghost" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }} onClick={() => navigate('/admin')}>Admin</button>
+          <a className="btn-ghost" style={{ textDecoration: 'none' }} href="https://www.stouras.com/lab/brainstorming-demo/" target="_blank" rel="noopener noreferrer">Open public demo ↗</a>
           <button className="btn-ghost" onClick={() => navigate('/admin/data-analytics')}>Data Analytics</button>
           <button className="btn-ghost" onClick={() => navigate('/admin/ai-settings')}>AI Settings</button>
           <button className="btn-ghost" onClick={() => signOut(auth)}>Sign out</button>
